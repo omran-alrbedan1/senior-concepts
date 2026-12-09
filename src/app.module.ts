@@ -7,7 +7,8 @@ import {
   ThrottlerGuard,
   ThrottlerModule,
 } from '@nestjs/throttler';
-import { APP_GUARD } from '@nestjs/core';  
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';  
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { APP_GUARD } from '@nestjs/core';
         },
       ],
       errorMessage: 'Wow! Slow down.',
+      storage: new ThrottlerStorageRedisService(),
       getTracker: (req: Record<string, any>, _context: ExecutionContext) => {
         //Track requests by tenantId rather than IP address (You can also customize trackers per endpoints and/or throttlers)
         console.log(req.headers['x-tenant-id']);
