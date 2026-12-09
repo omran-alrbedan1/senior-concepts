@@ -2,7 +2,7 @@
 @tenantId = tenant-123
 
 # Rate Limiting API Documentation
-# This API demonstrates rate limiting using @nestjs/throttler with Redis storage
+# This API demonstrates rate limiting using @nestjs/throttler with in-memory storage
 #
 # Rate Limiting Configuration:
 # - short: 3 requests per 4 seconds, 10-minute block duration
@@ -11,6 +11,8 @@
 #
 # The API uses x-tenant-id header for tracking requests per tenant instead of IP address
 # Exceeding rate limits returns 429 "Too many requests" with message "Wow! Slow down."
+#
+# Note: Currently using in-memory storage. For production, configure Redis storage.
 
 ### Get Hello (with rate limiting - long throttler: 100 requests per 30 minutes)
 GET {{host}}/
