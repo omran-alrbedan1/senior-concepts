@@ -1,43 +1,41 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
-import { Permissions } from '../authorization/decorators/permissions.decorator.js';
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { TenantAuthenticationGuard } from '../guards/tenant-auth.guard.js';
 import { ProductsService } from './products.service.js';
-import { CreateProductDto } from './dto/create-product.dto.js';
-import { UpdateProductDto } from './dto/update-product.dto.js';
+import { TenantId } from '../tenancy/decorators/tenant-id.decorator.js';
+import { CreateProductDto, UpdateProductDto } from './dto/product.dto.js';
 import { Product } from './entities/product.entity.js';
-import { Resources } from '../roles/enum/resources.enum.js';
-import { Actions } from '../roles/enum/actions.enum.js';
 
+@UseGuards(TenantAuthenticationGuard)
 @Controller('products')
 export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
-  @Permissions({ resource: Resources.products, actions: [Actions.CREATE] })
   @Post()
-  create(@Body() createProductDto: CreateProductDto): Promise<Product> {
-    return this.productsService.create(createProductDto);
+  create(@TenantId() tenantId: string, @Body() dto: CreateProductDto): Promise<Product> {
+    return this.productsService.create(tenantId, dto);
   }
 
-  @Permissions({ resource: Resources.products, actions: [Actions.READ] })
   @Get()
-  findAll(): Promise<Product[]> {
-    return this.productsService.findAll();
+  findAll(@TenantId() tenantId: string): Promise<Product[]> {
+    return this.productsService.findAll(tenantId);
   }
 
-  @Permissions({ resource: Resources.products, actions: [Actions.READ] })
   @Get(':id')
-  findOne(@Param('id') id: string): Promise<Product> {
-    return this.productsService.findOne(id);
+  findOne(@TenantId() tenantId: string, @Param('id') id: string): Promise<Product> {
+    return this.productsService.findOne(tenantId, id);
   }
 
-  @Permissions({ resource: Resources.products, actions: [Actions.UPDATE] })
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateProductDto: UpdateProductDto): Promise<Product> {
-    return this.productsService.update(id, updateProductDto);
+  update(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateProductDto,
+  ): Promise<Product> {
+    return this.productsService.update(tenantId, id, dto);
   }
 
-  @Permissions({ resource: Resources.products, actions: [Actions.DELETE] })
   @Delete(':id')
-  remove(@Param('id') id: string): Promise<void> {
-    return this.productsService.remove(id);
+  remove(@TenantId() tenantId: string, @Param('id') id: string): Promise<void> {
+    return this.productsService.remove(tenantId, id);
   }
 }

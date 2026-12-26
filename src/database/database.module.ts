@@ -1,24 +1,39 @@
-﻿import { Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import configuration, { Configuration } from '../config/configuration';
+import { validationSchema } from '../config/validation.schema';
+import { Order } from '../orders/entities/order.entity';
+import { User } from '../users/entities/user.entity';
 
 @Module({
   imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [configuration],
+      validationSchema,
+      envFilePath: [`.env.${process.env.NODE_ENV ?? 'development'}`, '.env'],
+    }),
     TypeOrmModule.forRootAsync({
-      imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        type: 'postgres',
-        host: configService.getOrThrow<string>('database.host'),
-        port: configService.getOrThrow<number>('database.port'),
-        username: configService.getOrThrow<string>('database.username'),
-        password: configService.getOrThrow<string>('database.password'),
-        database: configService.getOrThrow<string>('database.name'),
-        ssl: configService.get<boolean>('database.ssl') ? { rejectUnauthorized: false } : false,
-        autoLoadEntities: true,
-        synchronize: configService.get<string>('app.nodeEnv') !== 'production',
-        logging: false,
-      }),
+      useFactory: (configService: ConfigService<Configuration, true>) => {
+        const db = configService.get('database', { infer: true });
+
+        return {
+          type: 'postgres',
+          host: db.host,
+          port: db.port,
+          username: db.username,
+          password: db.password,
+          database: db.database,
+          ssl: db.ssl ? { rejectUnauthorized: false } : false,
+          synchronize: false,
+          logging: db.logging,
+          entities: [User, Order],
+          migrations: [__dirname + '/migrations/*{.ts,.js}'],
+          migrationsRun: false,
+        };
+      },
     }),
   ],
 })

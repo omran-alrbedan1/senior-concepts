@@ -17,9 +17,6 @@ export class Product {
   @Column({ type: 'integer', default: 0 })
   stock: number;
 
-  @Column({ type: 'boolean', default: true, name: 'is_active' })
-  isActive: boolean;
-
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt: Date;
 
