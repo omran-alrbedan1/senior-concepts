@@ -5,15 +5,5 @@
     "noImplicitAny": false
   },
   "include": ["src/**/*"],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "test",
-    "**/*spec.ts",
-    "src/auth/**/*",
-    "src/tenancy/**/*",
-    "src/guards/**/*",
-    "src/products/**/*",
-    "src/utils/**/*"
-  ]
+  "exclude": ["node_modules", "dist", "test", "**/*spec.ts"]
 }

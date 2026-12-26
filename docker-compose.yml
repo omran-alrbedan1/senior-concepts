@@ -1,21 +1,52 @@
 services:
-  database-indexing-postgres:
+  database-backup-postgres:
     image: postgres:16-alpine
-    container_name: database-indexing-postgres
+    container_name: database-backup-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USERNAME:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
-      POSTGRES_DB: ${DB_NAME:-database_indexing_db}
+      POSTGRES_DB: ${DB_NAME:-database_backup_db}
     ports:
       - '${DB_PORT:-5436}:5432'
     volumes:
-      - database_indexing_data:/var/lib/postgresql/data
+      - database_backup_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-database_indexing_db}']
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-database_backup_db}']
       interval: 5s
       timeout: 5s
       retries: 10
 
+  api:
+    build: .
+    container_name: database-backup-api
+    restart: unless-stopped
+    depends_on:
+      database-backup-postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: ${PORT:-3100}
+      DB_HOST: database-backup-postgres
+      DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_NAME: ${DB_NAME:-database_backup_db}
+      BACKUP_ENABLED: ${BACKUP_ENABLED:-true}
+      BACKUP_CRON: ${BACKUP_CRON:-0 2 * * *}
+      BACKUP_TIMEZONE: ${BACKUP_TIMEZONE:-UTC}
+      BACKUP_DIRECTORY: /app/backups
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_ADMIN_TOKEN: ${BACKUP_ADMIN_TOKEN:?BACKUP_ADMIN_TOKEN is required}
+      BACKUP_RESTORE_CONFIRM_TOKEN: ${BACKUP_RESTORE_CONFIRM_TOKEN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - '${PORT:-3100}:3100'
+    volumes:
+      - backup_data:/app/backups
+      - backup_logs:/app/logs
+
 volumes:
-  database_indexing_data:
+  database_backup_data:
+  backup_data:
+  backup_logs:

@@ -3,8 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import configuration, { Configuration } from '../config/configuration';
 import { validationSchema } from '../config/validation.schema';
-import { Order } from '../orders/entities/order.entity';
-import { User } from '../users/entities/user.entity';
+import { BackupHistory } from '../backup/entities/backup-history.entity';
 
 @Module({
   imports: [
@@ -29,7 +28,7 @@ import { User } from '../users/entities/user.entity';
           ssl: db.ssl ? { rejectUnauthorized: false } : false,
           synchronize: false,
           logging: db.logging,
-          entities: [User, Order],
+          entities: [BackupHistory],
           migrations: [__dirname + '/migrations/*{.ts,.js}'],
           migrationsRun: false,
         };
