@@ -1,0 +1,99 @@
+@baseUrl = http://localhost:3000
+
+### Start all 3 services in separate terminals first:
+### npm run start:gateway
+### npm run start:auth
+### npm run start:users
+
+### Root - Hello World
+GET {{baseUrl}}/
+
+### Health check (calls auth-service and users-service)
+GET {{baseUrl}}/health
+
+
+### Register (returns accessToken + user)
+# @name register
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "omran",
+  "email": "omran@example.com",
+  "password": "Password123!"
+}
+
+### Register duplicate (expect 409)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "omran",
+  "email": "omran@example.com",
+  "password": "Password123!"
+}
+
+### Login
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "omran",
+  "password": "Password123!"
+}
+
+### Login invalid credentials (expect 401)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "omran",
+  "password": "wrong-password"
+}
+
+### Validate token (uses token from register)
+GET {{baseUrl}}/auth/validate?token={{register.response.body.accessToken}}
+
+### Validate token manually (paste token after token=)
+GET {{baseUrl}}/auth/validate?token=PASTE_TOKEN_HERE
+
+
+### Create user in users-service (separate store from auth-service)
+# @name createUser
+POST {{baseUrl}}/users
+Content-Type: application/json
+
+{
+  "username": "alice",
+  "email": "alice@example.com"
+}
+
+### Create user missing fields (expect 400)
+POST {{baseUrl}}/users
+Content-Type: application/json
+
+{
+  "username": "bob"
+}
+
+### Get all users
+GET {{baseUrl}}/users
+
+### Get user by id (uses id from createUser)
+GET {{baseUrl}}/users/{{createUser.response.body.id}}
+
+### Update user
+PATCH {{baseUrl}}/users/{{createUser.response.body.id}}
+Content-Type: application/json
+
+{
+  "username": "alice_updated",
+  "email": "alice.new@example.com"
+}
+
+### Delete user
+DELETE {{baseUrl}}/users/{{createUser.response.body.id}}
+
+### Get deleted user (expect 404)
+GET {{baseUrl}}/users/{{createUser.response.body.id}}
