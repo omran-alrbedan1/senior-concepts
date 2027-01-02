@@ -1,6 +1,9 @@
 @baseUrl = http://localhost:3000
 
-### Start all 3 services in separate terminals first:
+### 0) Start PostgreSQL first (creates auth_db and users_db on port 5437):
+### docker compose up -d
+###
+### Then start all 3 services in separate terminals:
 ### npm run start:gateway
 ### npm run start:auth
 ### npm run start:users
@@ -12,7 +15,7 @@ GET {{baseUrl}}/
 GET {{baseUrl}}/health
 
 
-### Register (returns accessToken + user)
+### Register (returns accessToken + user; password hashed with scrypt in auth_db)
 # @name register
 POST {{baseUrl}}/auth/register
 Content-Type: application/json
@@ -33,7 +36,7 @@ Content-Type: application/json
   "password": "Password123!"
 }
 
-### Login
+### Login (parameterized query: username passed as :username binding)
 # @name login
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
@@ -52,48 +55,167 @@ Content-Type: application/json
   "password": "wrong-password"
 }
 
-### Validate token (uses token from register)
+### SQL injection in login username -> bound as literal value, expect 401 (NOT a token)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "' OR '1'='1",
+  "password": "anything"
+}
+
+### SQL injection DROP TABLE attempt -> bound parameter, expect 401 (table stays intact)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "x'; DROP TABLE accounts; --",
+  "password": "x"
+}
+
+### CSRF protection notes:
+### - Login/register return 200/201 JSON AND set a cookie:
+###   Set-Cookie: access_token=<uuid>; Max-Age=3600; Path=/; HttpOnly; Priority=High; SameSite=Strict
+###   (HttpOnly = JS cannot read it; SameSite=Strict = browser refuses to send it cross-site; host-only = no Domain attribute).
+### - Browsers send that cookie automatically. For non-browser tools (REST Client / curl / Postman),
+###   pass Cookie: access_token=<token> explicitly (or Authorization: Bearer <token>).
+### - Protected routes (/users/* and /auth/validate) require a valid session -> otherwise 401.
+### - Cross-site POST/PATCH/DELETE requests (Origin not in CORS_ORIGINS or Sec-Fetch-Site: cross-site) -> 403.
+
+### Validate token via query param (uses token from register)
 GET {{baseUrl}}/auth/validate?token={{register.response.body.accessToken}}
 
-### Validate token manually (paste token after token=)
+### Validate token via session cookie
+GET {{baseUrl}}/auth/validate
+Cookie: access_token={{login.response.body.accessToken}}
+
+### Validate token with invalid UUID (expect 400 from ValidateTokenDto)
 GET {{baseUrl}}/auth/validate?token=PASTE_TOKEN_HERE
 
 
-### Create user in users-service (separate store from auth-service)
+### Create user in users-service (stored in users_db, separate DB from auth_db)
 # @name createUser
 POST {{baseUrl}}/users
 Content-Type: application/json
+Cookie: access_token={{login.response.body.accessToken}}
 
 {
   "username": "alice",
   "email": "alice@example.com"
 }
 
-### Create user missing fields (expect 400)
+### Unauthenticated create user (expect 401 - no cookie / token)
 POST {{baseUrl}}/users
 Content-Type: application/json
+
+{
+  "username": "mallory",
+  "email": "m@example.com"
+}
+
+### CSRF attack simulation: valid victim cookie, but cross-site Origin (expect 403, user NOT created)
+POST {{baseUrl}}/users
+Content-Type: application/json
+Cookie: access_token={{login.response.body.accessToken}}
+Origin: https://evil.example.com
+Sec-Fetch-Site: cross-site
+
+{
+  "username": "csrf_attacker",
+  "email": "csrf@example.com"
+}
+
+### CSRF attack simulation: only Sec-Fetch-Site: cross-site header (expect 403)
+PATCH {{baseUrl}}/users/{{createUser.response.body.id}}
+Content-Type: application/json
+Cookie: access_token={{login.response.body.accessToken}}
+Sec-Fetch-Site: cross-site
+
+{
+  "username": "csrf_patch"
+}
+
+### Allowed browser origin from CORS_ORIGINS (expect 201 - same-site)
+POST {{baseUrl}}/users
+Content-Type: application/json
+Cookie: access_token={{login.response.body.accessToken}}
+Origin: http://localhost:5173
+Sec-Fetch-Site: same-site
+
+{
+  "username": "from_frontend",
+  "email": "frontend@example.com"
+}
+
+### Create user missing email (expect 400 from CreateUserDto)
+POST {{baseUrl}}/users
+Content-Type: application/json
+Cookie: access_token={{login.response.body.accessToken}}
 
 {
   "username": "bob"
 }
 
-### Get all users
+### Create user with SQL injection in username -> blocked by @Matches, expect 400
+POST {{baseUrl}}/users
+Content-Type: application/json
+Cookie: access_token={{login.response.body.accessToken}}
+
+{
+  "username": "' OR '1'='1",
+  "email": "evil@example.com"
+}
+
+### Create user with unknown property -> blocked by forbidNonWhitelisted, expect 400
+POST {{baseUrl}}/users
+Content-Type: application/json
+Cookie: access_token={{login.response.body.accessToken}}
+
+{
+  "username": "carol",
+  "email": "carol@example.com",
+  "role": "admin"
+}
+
+### Get all users (browser sends cookie automatically; header shown for REST Client)
 GET {{baseUrl}}/users
+Cookie: access_token={{login.response.body.accessToken}}
 
 ### Get user by id (uses id from createUser)
 GET {{baseUrl}}/users/{{createUser.response.body.id}}
+Cookie: access_token={{login.response.body.accessToken}}
+
+### Get user with invalid UUID id -> expect 400
+GET {{baseUrl}}/users/not-a-uuid
+Cookie: access_token={{login.response.body.accessToken}}
 
 ### Update user
 PATCH {{baseUrl}}/users/{{createUser.response.body.id}}
 Content-Type: application/json
+Cookie: access_token={{login.response.body.accessToken}}
 
 {
   "username": "alice_updated",
   "email": "alice.new@example.com"
 }
 
+### Update user with invalid email -> expect 400 (validated at microservice too)
+PATCH {{baseUrl}}/users/{{createUser.response.body.id}}
+Content-Type: application/json
+Cookie: access_token={{login.response.body.accessToken}}
+
+{
+  "email": "not-an-email"
+}
+
 ### Delete user
 DELETE {{baseUrl}}/users/{{createUser.response.body.id}}
+Cookie: access_token={{login.response.body.accessToken}}
 
 ### Get deleted user (expect 404)
 GET {{baseUrl}}/users/{{createUser.response.body.id}}
+Cookie: access_token={{login.response.body.accessToken}}
+
+### Logout - revokes token in auth-service and clears cookie (after this, old cookie gets 401)
+POST {{baseUrl}}/auth/logout
+Cookie: access_token={{login.response.body.accessToken}}

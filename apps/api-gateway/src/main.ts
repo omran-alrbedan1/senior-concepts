@@ -1,12 +1,14 @@
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import { appConfigModule } from '@app/common';
+import { createHttpValidationPipe } from '@app/common';
 import { ApiGatewayModule } from './api-gateway.module';
 import { buildCorsOptions } from './config/cors.config';
 
 async function bootstrap() {
   const app = await NestFactory.create(ApiGatewayModule);
   const config = app.get(ConfigService);
+
+  app.useGlobalPipes(createHttpValidationPipe());
 
   app.enableCors(
     buildCorsOptions(

@@ -43,7 +43,13 @@ export class ApiGatewayService {
   }
 
   validate(token: string): Promise<User> {
-    return this.forward<User>(this.authClient, AUTH_PATTERNS.VALIDATE, token);
+    return this.forward<User>(this.authClient, AUTH_PATTERNS.VALIDATE, { token });
+  }
+
+  logout(token: string): Promise<{ loggedOut: boolean }> {
+    return this.forward<{ loggedOut: boolean }>(this.authClient, AUTH_PATTERNS.LOGOUT, {
+      token,
+    });
   }
 
   findAllUsers(): Promise<User[]> {
@@ -51,7 +57,7 @@ export class ApiGatewayService {
   }
 
   findUser(id: string): Promise<User> {
-    return this.forward<User>(this.usersClient, USERS_PATTERNS.FIND_ONE, id);
+    return this.forward<User>(this.usersClient, USERS_PATTERNS.FIND_ONE, { id });
   }
 
   createUser(dto: CreateUserDto): Promise<User> {
@@ -63,26 +69,26 @@ export class ApiGatewayService {
   }
 
   removeUser(id: string): Promise<{ deleted: boolean; id: string }> {
-    return this.forward<{ deleted: boolean; id: string }>(this.usersClient, USERS_PATTERNS.REMOVE, id);
+    return this.forward<{ deleted: boolean; id: string }>(this.usersClient, USERS_PATTERNS.REMOVE, { id });
   }
 
   private async forward<T>(client: ClientProxy, pattern: string, payload?: unknown): Promise<T> {
     try {
-      return await firstValueFrom(client.send<T>(pattern, payload).pipe(timeout(5000)));
+      return await firstValueFrom(client.send<T>(pattern, payload ?? {}).pipe(timeout(5000)));
     } catch (error) {
-      const rpcError = error as { statusCode?: number; message?: string; error?: string };
+      const rpcError = error as { statusCode?: number; message?: unknown; error?: string };
       if (rpcError && typeof rpcError === 'object' && rpcError.statusCode) {
         throw new HttpException(
           {
             statusCode: rpcError.statusCode,
             message: rpcError.message,
-            error: rpcError.error,
+            ...(rpcError.error ? { error: rpcError.error } : {}),
           },
           rpcError.statusCode,
         );
       }
       throw new HttpException(
-        rpcError?.message || 'Microservice unavailable',
+        typeof rpcError?.message === 'string' ? rpcError.message : 'Microservice unavailable',
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }

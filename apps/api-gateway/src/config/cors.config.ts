@@ -40,10 +40,10 @@ function parseAllowedOrigins(rawOrigins?: string): string[] {
   return Array.from(new Set(origins));
 }
 
-export function buildCorsOptions(
+export function getAllowedOrigins(
   nodeEnv = 'development',
   corsOrigins?: string,
-): CorsOptions {
+): string[] {
   const isProduction = nodeEnv === 'production';
   let allowedOrigins = parseAllowedOrigins(corsOrigins);
 
@@ -57,7 +57,15 @@ export function buildCorsOptions(
     allowedOrigins = DEFAULT_DEV_CORS_ORIGINS;
   }
 
-  const allowedSet = new Set(allowedOrigins);
+  return allowedOrigins;
+}
+
+export function buildCorsOptions(
+  nodeEnv = 'development',
+  corsOrigins?: string,
+): CorsOptions {
+  const isProduction = nodeEnv === 'production';
+  const allowedSet = new Set(getAllowedOrigins(nodeEnv, corsOrigins));
 
   return {
     origin: (requestOrigin, callback) => {

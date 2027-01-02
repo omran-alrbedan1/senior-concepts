@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { of } from 'rxjs';
 import { AUTH_SERVICE, USERS_SERVICE } from '@app/common';
@@ -16,6 +17,10 @@ describe('ApiGatewayController', () => {
       controllers: [ApiGatewayController],
       providers: [
         ApiGatewayService,
+        {
+          provide: ConfigService,
+          useValue: { get: (_key: string, defaultValue?: unknown) => defaultValue },
+        },
         { provide: AUTH_SERVICE, useValue: { send: authSend } },
         { provide: USERS_SERVICE, useValue: { send: usersSend } },
       ],
@@ -31,12 +36,14 @@ describe('ApiGatewayController', () => {
   });
 
   describe('health', () => {
-    it('should aggregate greetings from both services', async () => {
+    it('should aggregate greetings from both services with non-null payloads', async () => {
       authSend.mockReturnValue(of('Hello from Auth Service!'));
       usersSend.mockReturnValue(of('Hello from Users Service!'));
 
       const result = await apiGatewayController.getHealth();
 
+      expect(authSend).toHaveBeenCalledWith('auth.hello', {});
+      expect(usersSend).toHaveBeenCalledWith('users.hello', {});
       expect(result).toEqual({
         gateway: 'Hello World!',
         auth: 'Hello from Auth Service!',

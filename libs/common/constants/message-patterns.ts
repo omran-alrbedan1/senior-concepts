@@ -6,6 +6,7 @@ export const AUTH_PATTERNS = {
   REGISTER: 'auth.register',
   LOGIN: 'auth.login',
   VALIDATE: 'auth.validate',
+  LOGOUT: 'auth.logout',
 } as const;
 
 export const USERS_PATTERNS = {

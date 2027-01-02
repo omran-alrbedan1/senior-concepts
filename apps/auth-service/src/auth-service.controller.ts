@@ -1,6 +1,6 @@
 import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { AUTH_PATTERNS, LoginDto, RegisterDto } from '@app/common';
+import { AUTH_PATTERNS, LoginDto, RegisterDto, ValidateTokenDto } from '@app/common';
 import { AuthServiceService } from './auth-service.service';
 
 @Controller()
@@ -23,7 +23,12 @@ export class AuthServiceController {
   }
 
   @MessagePattern(AUTH_PATTERNS.VALIDATE)
-  validate(@Payload() token: string) {
-    return this.authServiceService.validate(token);
+  validate(@Payload() payload: ValidateTokenDto) {
+    return this.authServiceService.validate(payload.token);
+  }
+
+  @MessagePattern(AUTH_PATTERNS.LOGOUT)
+  logout(@Payload() payload: ValidateTokenDto) {
+    return this.authServiceService.logout(payload.token);
   }
 }

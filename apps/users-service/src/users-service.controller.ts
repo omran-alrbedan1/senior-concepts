@@ -1,6 +1,12 @@
 import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import { CreateUserDto, UpdateUserDto, USERS_PATTERNS } from '@app/common';
+import {
+  CreateUserDto,
+  UpdateUserDto,
+  UpdateUserMessageDto,
+  UserIdDto,
+  USERS_PATTERNS,
+} from '@app/common';
 import { UsersServiceService } from './users-service.service';
 
 @Controller()
@@ -18,8 +24,8 @@ export class UsersServiceController {
   }
 
   @MessagePattern(USERS_PATTERNS.FIND_ONE)
-  findOne(@Payload() id: string) {
-    return this.usersServiceService.findOne(id);
+  findOne(@Payload() payload: UserIdDto) {
+    return this.usersServiceService.findOne(payload.id);
   }
 
   @MessagePattern(USERS_PATTERNS.CREATE)
@@ -28,12 +34,13 @@ export class UsersServiceController {
   }
 
   @MessagePattern(USERS_PATTERNS.UPDATE)
-  update(@Payload() payload: { id: string; dto: UpdateUserDto }) {
-    return this.usersServiceService.update(payload.id, payload.dto);
+  update(@Payload() payload: UpdateUserMessageDto) {
+    const dto: UpdateUserDto = payload.dto;
+    return this.usersServiceService.update(payload.id, dto);
   }
 
   @MessagePattern(USERS_PATTERNS.REMOVE)
-  remove(@Payload() id: string) {
-    return this.usersServiceService.remove(id);
+  remove(@Payload() payload: UserIdDto) {
+    return this.usersServiceService.remove(payload.id);
   }
 }

@@ -1,60 +1,131 @@
 import { Injectable } from '@nestjs/common';
 import { RpcException } from '@nestjs/microservices';
-import { randomUUID } from 'crypto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { CreateUserDto, UpdateUserDto, User } from '@app/common';
+import { UserEntity } from './entities/user.entity';
+
+function toUserResponse(entity: UserEntity): User {
+  return {
+    id: entity.id,
+    username: entity.username,
+    email: entity.email,
+    createdAt:
+      entity.createdAt instanceof Date
+        ? entity.createdAt.toISOString()
+        : new Date(entity.createdAt).toISOString(),
+  };
+}
 
 @Injectable()
 export class UsersServiceService {
-  private readonly users = new Map<string, User>();
+  constructor(
+    @InjectRepository(UserEntity)
+    private readonly usersRepository: Repository<UserEntity>,
+  ) {}
 
   getHello(): string {
     return 'Hello from Users Service!';
   }
 
-  findAll(): User[] {
-    return Array.from(this.users.values());
+  async findAll(): Promise<User[]> {
+    const users = await this.usersRepository.find({ order: { createdAt: 'ASC' } });
+    return users.map(toUserResponse);
   }
 
-  findOne(id: string): User {
-    const user = this.users.get(id);
-    if (!user) {
-      throw new RpcException({ statusCode: 404, message: `User ${id} not found` });
-    }
-    return user;
+  async findOne(id: string): Promise<User> {
+    const user = await this.findEntityById(id);
+    return toUserResponse(user);
   }
 
-  create(dto: CreateUserDto): User {
-    if (!dto?.username || !dto?.email) {
+  async create(dto: CreateUserDto): Promise<User> {
+    const existing = await this.findByUsernameOrEmail(dto.username, dto.email);
+    if (existing) {
       throw new RpcException({
-        statusCode: 400,
-        message: 'username and email are required',
+        statusCode: 409,
+        message: 'Username or email already exists',
+        error: 'Conflict',
       });
     }
 
-    const user: User = {
-      id: randomUUID(),
+    const entity = this.usersRepository.create({
       username: dto.username,
       email: dto.email,
-      createdAt: new Date().toISOString(),
-    };
-    this.users.set(user.id, user);
+    });
+
+    try {
+      const saved = await this.usersRepository.save(entity);
+      return toUserResponse(saved);
+    } catch (error) {
+      this.rethrowDatabaseError(error);
+    }
+  }
+
+  async update(id: string, dto: UpdateUserDto): Promise<User> {
+    await this.findEntityById(id);
+
+    const changes: { username?: string; email?: string } = {};
+    if (dto.username !== undefined) {
+      changes.username = dto.username;
+    }
+    if (dto.email !== undefined) {
+      changes.email = dto.email;
+    }
+
+    if (Object.keys(changes).length > 0) {
+      try {
+        await this.usersRepository
+          .createQueryBuilder()
+          .update(UserEntity)
+          .set(changes)
+          .where('id = :id', { id })
+          .execute();
+      } catch (error) {
+        this.rethrowDatabaseError(error);
+      }
+    }
+
+    return this.findOne(id);
+  }
+
+  async remove(id: string): Promise<{ deleted: boolean; id: string }> {
+    await this.findEntityById(id);
+    await this.usersRepository.delete({ id });
+    return { deleted: true, id };
+  }
+
+  private async findEntityById(id: string): Promise<UserEntity> {
+    const user = await this.usersRepository
+      .createQueryBuilder('user')
+      .where('user.id = :id', { id })
+      .getOne();
+
+    if (!user) {
+      throw new RpcException({
+        statusCode: 404,
+        message: `User ${id} not found`,
+        error: 'Not Found',
+      });
+    }
+
     return user;
   }
 
-  update(id: string, dto: UpdateUserDto): User {
-    const user = this.findOne(id);
-    const updated: User = {
-      ...user,
-      ...(dto?.username !== undefined ? { username: dto.username } : {}),
-      ...(dto?.email !== undefined ? { email: dto.email } : {}),
-    };
-    this.users.set(id, updated);
-    return updated;
+  private findByUsernameOrEmail(username: string, email: string): Promise<UserEntity | null> {
+    return this.usersRepository
+      .createQueryBuilder('user')
+      .where('user.username = :username OR user.email = :email', { username, email })
+      .getOne();
   }
 
-  remove(id: string): { deleted: boolean; id: string } {
-    this.findOne(id);
-    this.users.delete(id);
-    return { deleted: true, id };
+  private rethrowDatabaseError(error: unknown): never {
+    if ((error as { code?: string })?.code === '23505') {
+      throw new RpcException({
+        statusCode: 409,
+        message: 'Username or email already exists',
+        error: 'Conflict',
+      });
+    }
+    throw error;
   }
 }

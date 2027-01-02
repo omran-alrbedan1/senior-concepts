@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { appConfigModule, AUTH_SERVICE, USERS_SERVICE } from '@app/common';
 import { ApiGatewayController } from './api-gateway.controller';
 import { ApiGatewayService } from './api-gateway.service';
+import { AuthGuard } from './auth/auth.guard';
+import { CsrfGuard } from './auth/csrf.guard';
 
 @Module({
   imports: [
@@ -36,6 +39,13 @@ import { ApiGatewayService } from './api-gateway.service';
     ]),
   ],
   controllers: [ApiGatewayController],
-  providers: [ApiGatewayService],
+  providers: [
+    ApiGatewayService,
+    AuthGuard,
+    {
+      provide: APP_GUARD,
+      useClass: CsrfGuard,
+    },
+  ],
 })
 export class ApiGatewayModule {}

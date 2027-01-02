@@ -1,13 +1,11 @@
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
-import { appConfigModule } from '@app/common';
+import { createRpcValidationPipe } from '@app/common';
 import { UsersServiceModule } from './users-service.module';
 
 async function bootstrap() {
-  await appConfigModule;
   const config = new ConfigService();
-
   const app = await NestFactory.createMicroservice<MicroserviceOptions>(UsersServiceModule, {
     transport: Transport.TCP,
     options: {
@@ -16,6 +14,7 @@ async function bootstrap() {
     },
   });
 
+  app.useGlobalPipes(createRpcValidationPipe());
   await app.listen();
 }
 
